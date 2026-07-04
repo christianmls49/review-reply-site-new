@@ -1,12 +1,19 @@
-export default async (req) => {
+exports.handler = async (event) => {
   try {
-    const { prompt } = await req.json();
+    if (event.httpMethod !== 'POST') {
+      return {
+        statusCode: 405,
+        body: JSON.stringify({ error: 'Method not allowed' })
+      };
+    }
+
+    const { prompt } = JSON.parse(event.body || '{}');
 
     if (!prompt || typeof prompt !== 'string') {
-      return new Response(JSON.stringify({ error: 'Missing prompt' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return {
+        statusCode: 400,
+        body: JSON.stringify({ error: 'Missing prompt' })
+      };
     }
 
     const response = await fetch('https://api.anthropic.com/v1/messages', {
@@ -26,22 +33,22 @@ export default async (req) => {
     const data = await response.json();
 
     if (!response.ok) {
-      return new Response(JSON.stringify({ error: data.error || 'Anthropic API error' }), {
-        status: response.status,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return {
+        statusCode: response.status,
+        body: JSON.stringify({ error: data.error || 'Anthropic API error' })
+      };
     }
 
     const text = (data.content || []).map((c) => c.text || '').join('').trim();
 
-    return new Response(JSON.stringify({ text }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return {
+      statusCode: 200,
+      body: JSON.stringify({ text })
+    };
   } catch (err) {
-    return new Response(JSON.stringify({ error: 'Server error' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return {
+      statusCode: 500,
+      body: JSON.stringify({ error: 'Server error: ' + err.message })
+    };
   }
 };
